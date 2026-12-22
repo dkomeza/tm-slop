@@ -157,13 +157,26 @@ void Server::acceptNew(uint32_t now) {
     for (int i = 0; i < MAX_CONNS && !slot; i++)
       if (conns_[i].st == CS_FREE) slot = &conns_[i];
     if (!slot) {
-      // Table full: drop the oldest plain HTTP connection. Controllers
-      // (WebSockets) are never sacrificed for a newcomer.
+      // Table full. Make room in the way that hurts least:
+      //  1. the oldest plain HTTP connection from the same address;
+      //  2. that address's own controller socket. A phone that dropped off
+      //     Wi-Fi and came back still has its old socket here until it times
+      //     out; the newcomer is the same phone, so the old one can go. This
+      //     only ever costs the caller its own connection;
+      //  3. the oldest plain HTTP connection of anybody.
+      // Other players' controllers are never sacrificed for a newcomer.
+      uint32_t ip = from.sin_addr.s_addr;
+      Conn *own = nullptr, *twin = nullptr, *any = nullptr;
       for (int i = 0; i < MAX_CONNS; i++) {
         Conn &c = conns_[i];
-        if (c.st == CS_WS) continue;
-        if (!slot || (int32_t)(c.openedMs - slot->openedMs) < 0) slot = &c;
+        if (c.st == CS_WS) {
+          if (c.ip == ip && (!twin || (int32_t)(c.lastRxMs - twin->lastRxMs) < 0)) twin = &c;
+          continue;
+        }
+        if (!any || (int32_t)(c.openedMs - any->openedMs) < 0) any = &c;
+        if (c.ip == ip && (!own || (int32_t)(c.openedMs - own->openedMs) < 0)) own = &c;
       }
+      slot = own ? own : (twin && cfg_.maxWsPerIp) ? twin : any;
       if (slot) {
         stats_.evictions++;
         closeConn(*slot);
@@ -364,7 +377,42 @@ void Server::upgrade(Conn &c, uint32_t now) {
     }
     if (count >= cfg_.maxWsPerIp && oldest) oldest->dead = true;
   }
-  if (wsCount() >= MAX_WS) {
+  // Sockets on their way out (marked dead, or sent a close frame and just
+  // flushing it) hold no seat and get no traffic: they do not count.
+  auto seated = [](const Conn &o) { return o.st == CS_WS && !o.dead && !o.closeAfterTx; };
+  int live = 0;
+  for (int i = 0; i < MAX_CONNS; i++) live += seated(conns_[i]) ? 1 : 0;
+  if (live >= MAX_WS && cfg_.maxWsPerIp) {
+    // No room. When a whole room of phones drops off Wi-Fi and returns, it
+    // is their stale sockets that fill the table (the console has not
+    // timed them out yet). Make room by dropping a socket that is surplus:
+    // this phone's own old one, else the older socket of any address that
+    // holds two. A phone only ever plays through its newest socket, so
+    // nobody loses a working controller.
+    Conn *victim = nullptr;
+    bool own = false;
+    for (int i = 0; i < MAX_CONNS; i++) {
+      Conn &o = conns_[i];
+      if (!seated(o)) continue;
+      bool mine = o.ip == c.ip;
+      bool surplus = mine;
+      for (int k = 0; k < MAX_CONNS && !surplus; k++) {
+        const Conn &n = conns_[k];
+        surplus = &n != &o && seated(n) && n.ip == o.ip && (int32_t)(n.openedMs - o.openedMs) >= 0 &&
+                  (n.openedMs != o.openedMs || k > i);
+      }
+      if (!surplus) continue;
+      if (!victim || (mine && !own) || (mine == own && (int32_t)(o.lastRxMs - victim->lastRxMs) < 0)) {
+        victim = &o;
+        own = mine;
+      }
+    }
+    if (victim) {
+      victim->dead = true;
+      live--;
+    }
+  }
+  if (live >= MAX_WS) {
     respond(c, now, 503, plain, "Retry-After: 2\r\n", (const uint8_t *)"console full", 12, true);
     return;
   }

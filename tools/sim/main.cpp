@@ -7,6 +7,7 @@
 //         shot <file.png> | btn enc | btn sw1 | stats | quit
 //   party_sim shots <dir>     scripted players, one PNG per screen
 //   party_sim soak <minutes>  random and hostile input against App, no network
+#include <cmath>
 #include <signal.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -88,8 +89,26 @@ static bool writePng(const char *path, const uint8_t *rgb, int w, int h) {
   return true;
 }
 
+// What the panel driver does to one 8-bit channel value: the HUB75 library
+// maps it through a CIE 1931 lightness curve to 16 bits and keeps the top
+// `bits` of that (PANEL_COLOR_DEPTH in config.h). Returned as the 8-bit value
+// that would look the same, so dim colours that the panel rounds to black
+// are black in the screenshot too. Set PANEL_BITS=6 (or 5..8) to use it.
+static uint8_t panelLevel(uint8_t v, int bits) {
+  if (bits <= 0) return v;
+  double L = v * 100.0 / 255.0;
+  double Y = L <= 8.0 ? L / 903.3 : pow((L + 16.0) / 116.0, 3.0);
+  uint32_t y16 = (uint32_t)(Y * 65535.0 + 0.5);
+  y16 = (y16 >> (16 - bits)) << (16 - bits);
+  Y = y16 / 65535.0;
+  L = Y <= 0.008856 ? Y * 903.3 : 116.0 * cbrt(Y) - 16.0;
+  int o = (int)(L * 255.0 / 100.0 + 0.5);
+  return (uint8_t)(o < 0 ? 0 : o > 255 ? 255 : o);
+}
+
 // Render the frame the way the panel looks: round LEDs with dark gaps.
 static bool saveFrame(const Frame &f, const char *path, bool dots = true) {
+  static const int panelBits = getenv("PANEL_BITS") ? atoi(getenv("PANEL_BITS")) : 0;
   const int S = 12;
   int w = W * S, h = H * S;
   std::vector<uint8_t> img((size_t)w * h * 3, 6);
@@ -103,7 +122,7 @@ static bool saveFrame(const Frame &f, const char *path, bool dots = true) {
           if (k <= 0) continue;
           uint8_t *p = &img[((size_t)(y * S + j) * w + x * S + i) * 3];
           for (int c = 0; c < 3; c++) {
-            int v = (int)(f.px[y][x][c] * k);
+            int v = (int)(panelLevel(f.px[y][x][c], panelBits) * k);
             if (v > p[c]) p[c] = (uint8_t)v;
           }
         }
@@ -187,7 +206,10 @@ static int cmdShots(const char *dir) {
   auto shot = [&](const char *name) {
     app.render(frame);
     std::string p = std::string(dir) + "/" + name + ".png";
-    saveFrame(frame, p.c_str());
+    if (!saveFrame(frame, p.c_str())) {
+      fprintf(stderr, "cannot write %s (does the directory exist?)\n", p.c_str());
+      exit(1);
+    }
     printf("wrote %s\n", p.c_str());
   };
   // steer: players turn at random now and then
