@@ -13,6 +13,7 @@
 
 #include "config.h"
 #include "src/checkpoint.h"
+#include "src/panel_curve.h"
 #include "src/renderer.h"
 #include "src/universe.h"
 
@@ -77,6 +78,8 @@ static uint32_t lastSaveSecond = 0, lastEra = 0;
 static bool saveWanted = false;
 static float brightness = -1; // smoothed pot, 0..1
 static int appliedBrightness = -1;
+static PanelTiming timing;
+static uint8_t panelCurve[256];
 
 static void simTask(void *) {
   for (;;) {
@@ -214,6 +217,7 @@ static void updateBrightness() {
   // Ignore one-step ADC jitter: changing brightness rewrites both buffers.
   if (appliedBrightness < 0 || d > 1 || d < -1 || (d && b <= MIN_BRIGHTNESS)) {
     matrix->setBrightness8(b);
+    buildPanelCurve(timing, b, panelCurve);
     appliedBrightness = b;
   }
 }
@@ -232,6 +236,13 @@ void setup() {
   config.min_refresh_rate = REFRESH_HZ;
   config.setPixelColorDepthBits(COLOR_DEPTH);
   matrix = new MatrixPanel_I2S_DMA(config);
+  timing.depth = COLOR_DEPTH;
+  timing.minRefresh = REFRESH_HZ;
+  timing.clock = (uint32_t)config.i2sspeed;
+  timing.blanking = config.latch_blanking;
+  // The library has no version macro. 3.0.x kept this field in a byte; 3.1
+  // widened it in the same rewrite that corrected the bitplane timing.
+  timing.singlePlanePasses = sizeof(config.min_refresh_rate) == 1;
   if (!matrix->begin()) {
     Serial.println("Matrix init failed (not enough DMA memory?)");
     while (true) delay(1000);
@@ -275,7 +286,7 @@ void loop() {
   renderer.draw(prompt);
   uint32_t drawTime = (uint32_t)(esp_timer_get_time() - now);
   if (drawTime > drawPeak) drawPeak = drawTime;
-  if ((drawnFrames & 3) == 0) updateBrightness();
+  if ((drawnFrames & 3) == 0 || appliedBrightness < 0) updateBrightness();
   pumpFlash(now);
 
   // Pace, and never touch a buffer the panel may still be scanning out: the
@@ -289,7 +300,7 @@ void loop() {
   for (int y = 0; y < PANEL_HEIGHT; y++)
     for (int x = 0; x < PANEL_WIDTH; x++) {
       const uint8_t *c = renderer.frame[y][x];
-      matrix->drawPixelRGB888(x, y, c[0], c[1], c[2]);
+      matrix->drawPixelRGB888(x, y, panelCurve[c[0]], panelCurve[c[1]], panelCurve[c[2]]);
     }
   matrix->flipDMABuffer();
   flipped = esp_timer_get_time();

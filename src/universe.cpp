@@ -474,7 +474,7 @@ void Universe::climate() {
   }
   int y0 = (tick & 7) * 4;
   // An empty world lies fallow and grows rich; a crowded one is worn thin.
-  float fertility = clampT(1.8f - count * (1.0f / 235.0f), 0.35f, 1.6f);
+  float fertility = clampT(1.9f - count * (1.0f / 170.0f), 0.12f, 1.6f);
   float grow = LIGHT_REGROW * 8 * fertility, rotk = 1 - now.rot * 8;
   float b = blend * blend * (3 - 2 * blend);
   for (int y = y0; y < y0 + 4; y++) {
@@ -587,7 +587,7 @@ void Universe::chartColumn(uint8_t *col) const {
   for (int i = 1; i < n; i++)
     for (int j = i; j > 0 && species[idx[j]].g.hue < species[idx[j - 1]].g.hue; j--) { int t = idx[j]; idx[j] = idx[j - 1]; idx[j - 1] = t; }
   memset(col, 0, CHART_ROWS);
-  int h = clampT(count * CHART_ROWS / 480, count ? 1 : 0, CHART_ROWS);
+  int h = clampT(count * CHART_ROWS / 330, count ? 1 : 0, CHART_ROWS);
   int y0 = (CHART_ROWS - h) / 2, acc = 0, i = 0;
   for (int y = 0; y < h; y++) {
     int target = (2 * y + 1) * count / (2 * h);
@@ -652,8 +652,9 @@ void Universe::everySecond() {
 
   uint32_t eraAge = t - eraStart;
   if (count < 40) {
-    // Near extinction. Life arrives from outside, again and again if needed.
-    if (eraAge > 600) newEra(ERA_COLLAPSE);
+    // Near extinction. Life arrives from outside, again and again if needed;
+    // if it gets worse than that, the old order is over.
+    if (count < 26 && eraAge > 600) newEra(ERA_COLLAPSE);
     if (!meteor.ticksLeft) sendComet(1.5f);
   } else if (eraAge > 600 && stagnation > 600) {
     newEra(monopoly ? ERA_MONOPOLY : ERA_STASIS);
