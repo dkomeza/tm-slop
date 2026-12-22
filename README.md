@@ -102,6 +102,12 @@ A checkpoint holds everything: cells, genomes, fields, charts, fossils, random g
 
 Uploading a new build keeps the universe, unless `SAVE_VERSION` in `src/universe.cpp` changed; in that case a new universe starts.
 
+## Memory at start-up
+
+With HUB75 library 3.0.13, the panel at 10-bit colour takes 65,536 bytes: 32 rows of 1,280 and two descriptor lists of 12,288. The map file of the 3.3.3 build leaves 201 KB of heap in three regions (146, 22 and 33 KB), of which about 165 KB should still be free when the panel starts.
+
+That release crashes inside `begin()` if its second list does not fit. The sketch therefore makes the same allocations first, with 20 KB to spare, frees them, and only then starts the panel. If they fail it tries 8 and then 6 bits. If nothing fits, it leaves the panel off and repeats the reason over serial. Heap is printed before and after the panel starts, and again once everything runs.
+
 ## Code
 
 | File | Contents |

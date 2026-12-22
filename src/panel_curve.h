@@ -34,15 +34,28 @@ inline int planeWindow(const PanelTiming &t, int tb, int c, int brightness) {
   return px;
 }
 
-// Relative light contributed by each bitplane.
-inline void planeWeights(const PanelTiming &t, int brightness, uint32_t *w) {
+// The library's own search for a refresh rate: planes up to this one are shown
+// once, the ones above it are repeated.
+inline int transitionBit(const PanelTiming &t) {
   int tb = 0;
-  for (; tb < t.depth - 1; tb++) { // the library's own search for a refresh rate
+  for (; tb < t.depth - 1; tb++) {
     uint32_t n = t.depth;
     for (int i = tb + 1; i < t.depth; i++) n += (t.singlePlanePasses ? 1 : t.depth - i) << (i - tb - 1);
     int hz = (int)(t.clock / (n * 64 * 16));
     if (t.singlePlanePasses ? hz > t.minRefresh : hz >= t.minRefresh) break;
   }
+  return tb;
+}
+
+// Bytes in one buffer's DMA descriptor list, a single contiguous block. Each
+// row has one 12-byte descriptor for a full sweep plus one per extra pass.
+inline uint32_t descriptorListBytes(const PanelTiming &t, int rows) {
+  return rows * 12u << (t.depth - 1 - transitionBit(t));
+}
+
+// Relative light contributed by each bitplane.
+inline void planeWeights(const PanelTiming &t, int brightness, uint32_t *w) {
+  const int tb = transitionBit(t);
   for (int i = 0; i < t.depth; i++) w[i] = 0;
   int shown = t.depth - 1; // the LEDs show the plane sent before this one
   auto send = [&](int c) { w[shown] += planeWindow(t, tb, c, brightness); shown = c; };

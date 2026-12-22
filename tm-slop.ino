@@ -24,7 +24,10 @@ static const int64_t FRAME_US = 1000000 / TICKS_PER_SECOND;
 static const uint32_t SAVE_EVERY_S = 600;  // routine checkpoint cadence
 static const uint32_t SAVE_MIN_GAP_S = 60; // between any two checkpoints
 static const int64_t FLASH_OP_GAP_US = 100000; // one small flash operation at a time
-static const int COLOR_DEPTH = 10;         // bits; deep blacks need more than 8
+// Bits, best first; deep blacks need more than 8. The next one is only used if
+// memory for the one before is missing.
+static const int COLOR_DEPTHS[] = {10, 8, 6};
+static const size_t HEAP_RESERVE = 20 * 1024; // left over for task stacks and drivers
 static const int REFRESH_HZ = 120;
 static const uint8_t MIN_BRIGHTNESS = 6, MAX_BRIGHTNESS = 160;
 // Cap on mean LED drive times brightness. A panel at full white draws ~4 A, so
@@ -223,6 +226,40 @@ static void updateBrightness() {
 }
 
 // ---------------------------------------------------------------------------
+// Start-up
+// ---------------------------------------------------------------------------
+static void printHeap(const char *when) {
+  Serial.printf("Heap %s: %u bytes free for DMA, largest block %u\n", when,
+                (unsigned)heap_caps_get_free_size(MALLOC_CAP_DMA | MALLOC_CAP_INTERNAL),
+                (unsigned)heap_caps_get_largest_free_block(MALLOC_CAP_DMA | MALLOC_CAP_INTERNAL));
+}
+
+// HUB75 library 3.0.13 crashes inside begin() if its second descriptor list
+// does not fit, so make the same allocations first and give them back.
+static bool panelFits(const PanelTiming &t) {
+  const int rows = PANEL_HEIGHT / 2, blocks = 2 * rows + 3;
+  const size_t rowBytes = PANEL_WIDTH * PANEL_CHAIN * t.depth * sizeof(uint16_t);
+  const size_t listBytes = descriptorListBytes(t, rows);
+  void *held[2 * (PANEL_HEIGHT / 2) + 3];
+  bool ok = true;
+  for (int i = 0; i < blocks; i++) {
+    size_t n = i < 2 * rows ? rowBytes + 64 : i < 2 * rows + 2 ? listBytes : HEAP_RESERVE; // 64: row bookkeeping
+    held[i] = heap_caps_malloc(n, MALLOC_CAP_DMA | MALLOC_CAP_INTERNAL);
+    if (!held[i]) ok = false;
+  }
+  for (int i = 0; i < blocks; i++) heap_caps_free(held[i]);
+  Serial.printf("Panel at %d bits needs %u bytes, two blocks of %u among them: %s\n", t.depth,
+                (unsigned)(2 * rows * rowBytes + 2 * listBytes), (unsigned)listBytes, ok ? "fits" : "DOES NOT FIT");
+  return ok;
+}
+
+static void halt(const char *why) {
+  for (;;) {
+    Serial.println(why);
+    delay(2000);
+  }
+}
+
 void setup() {
   Serial.begin(115200);
   pinMode(PIN_SW1, INPUT_PULLUP);
@@ -234,19 +271,24 @@ void setup() {
   HUB75_I2S_CFG config(PANEL_WIDTH, PANEL_HEIGHT, PANEL_CHAIN, pins);
   config.double_buff = true;
   config.min_refresh_rate = REFRESH_HZ;
-  config.setPixelColorDepthBits(COLOR_DEPTH);
-  matrix = new MatrixPanel_I2S_DMA(config);
-  timing.depth = COLOR_DEPTH;
   timing.minRefresh = REFRESH_HZ;
   timing.clock = (uint32_t)config.i2sspeed;
   timing.blanking = config.latch_blanking;
   // The library has no version macro. 3.0.x kept this field in a byte; 3.1
   // widened it in the same rewrite that corrected the bitplane timing.
   timing.singlePlanePasses = sizeof(config.min_refresh_rate) == 1;
-  if (!matrix->begin()) {
-    Serial.println("Matrix init failed (not enough DMA memory?)");
-    while (true) delay(1000);
+
+  printHeap("before panel");
+  bool fits = false;
+  for (int depth : COLOR_DEPTHS) {
+    timing.depth = depth;
+    if ((fits = panelFits(timing))) break;
   }
+  if (!fits) halt("Not enough memory for the panel at any colour depth; panel not started");
+  config.setPixelColorDepthBits(timing.depth);
+  matrix = new MatrixPanel_I2S_DMA(config);
+  if (!matrix->begin()) halt("Panel init failed");
+  printHeap("after panel");
 
   renderer.begin();
   haveStore = flash.open() && store.begin(&flash);
@@ -265,8 +307,7 @@ void setup() {
   loopHandle = xTaskGetCurrentTaskHandle();
   xTaskCreatePinnedToCore(simTask, "universe", 8192, nullptr, 2, &simHandle, 0);
   xTaskNotifyGive(simHandle);
-  Serial.printf("Free heap %lu, largest DMA block %lu\n", (unsigned long)ESP.getFreeHeap(),
-                (unsigned long)heap_caps_get_largest_free_block(MALLOC_CAP_DMA));
+  printHeap("when running");
 }
 
 void loop() {
