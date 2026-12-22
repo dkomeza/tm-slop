@@ -53,5 +53,5 @@
 // encoder rotation share pins with the panel, so their JP6 jumpers must be
 // removed; only these three remain usable.
 #define PIN_SW1 5       // active low, 47k pull-up on the board
-#define PIN_ENC_PUSH 21 // active low, 47k pull-up on the board (JP6 9-10)
+#define PIN_ENC_PUSH 21 // active low, 47k pull-up on the board (JP6 9-10 must be fitted)
 #define PIN_POT 4       // VR1 on AIN, needs JP2 fitted

@@ -13,6 +13,7 @@
 static constexpr uint32_t FRAME_MS = 25; // 40 fps
 static constexpr uint32_t SNAPSHOT_MS = 100;
 static constexpr uint32_t LONG_PRESS_MS = 1000;
+static constexpr uint32_t DOUBLE_PRESS_MS = 500;
 static constexpr uint32_t SHARK_COOLDOWN_MS = 30000;
 static constexpr float FADE_SECONDS = 0.18f;
 
@@ -34,18 +35,22 @@ struct Button {
   bool longFired = false;
   uint32_t changed = 0;
 
-  enum Event { NONE, SHORT_PRESS, LONG_PRESS };
+  enum Event { NONE, DOWN, SHORT_PRESS, LONG_PRESS };
 
   explicit Button(uint8_t p) : pin(p) {}
 
-  // Short presses fire on release, long ones while still held.
+  // DOWN fires at once, then either LONG_PRESS while held or SHORT_PRESS on
+  // release.
   Event poll(uint32_t now) {
     bool pressed = digitalRead(pin) == LOW;
     if (pressed != down && now - changed > 30) {
       down = pressed;
       changed = now;
-      if (!down && !longFired) return SHORT_PRESS;
-      longFired = false;
+      if (down) {
+        longFired = false;
+        return DOWN;
+      }
+      if (!longFired) return SHORT_PRESS;
     } else if (down && !longFired && now - changed >= LONG_PRESS_MS) {
       longFired = true;
       return LONG_PRESS;
@@ -74,11 +79,37 @@ static void updateBrightness() {
 }
 
 static void handleInputs(uint32_t now) {
-  if (encoderButton.poll(now) == Button::SHORT_PRESS) nextView = (nextView + 1) % VIEW_COUNT;
-  Button::Event event = sw1.poll(now);
-  if (event != Button::NONE) nextView = VIEW_TANK; // the fun happens there
-  if (event == Button::SHORT_PRESS) tank.feed();
-  if (event == Button::LONG_PRESS) tank.summonShark();
+  if (encoderButton.poll(now) == Button::DOWN) {
+    nextView = (nextView + 1) % VIEW_COUNT;
+    Serial.println("Encoder pushed");
+  }
+
+  // SW1 feeds the fish or, held, calls the shark; both are only visible in
+  // the tank, so it goes there. A second press soon after changes the view
+  // instead, for boards where the encoder jumper is not fitted.
+  static uint32_t lastPress = 0;
+  static int viewBefore = VIEW_TANK;
+  switch (sw1.poll(now)) {
+    case Button::SHORT_PRESS:
+      if (lastPress != 0 && now - lastPress < DOUBLE_PRESS_MS) {
+        lastPress = 0;
+        nextView = (viewBefore + 1) % VIEW_COUNT;
+        Serial.println("SW1 pressed twice");
+      } else {
+        lastPress = now;
+        viewBefore = nextView;
+        nextView = VIEW_TANK;
+        tank.feed();
+        Serial.println("SW1 pressed");
+      }
+      break;
+    case Button::LONG_PRESS:
+      nextView = VIEW_TANK;
+      tank.summonShark();
+      Serial.println("SW1 held");
+      break;
+    default: break;
+  }
 }
 
 // ---- frame -----------------------------------------------------------------

@@ -49,8 +49,9 @@ Phones change their private address now and then, and use fresh ones while scann
 | Control | Action |
 | --- | --- |
 | Potentiometer | Brightness |
-| Encoder push | Next view: aquarium, radar, statistics |
+| Encoder push | Next view: aquarium, radar, statistics. Needs a jumper on **JP6 pins 9-10** |
 | SW1, short press | Feed the fish |
+| SW1, two quick presses | Next view, like the encoder push |
 | SW1, hold 1 s | Release the shark, without waiting for a real deauthentication frame |
 
 The other switches and the encoder rotation share pins with the panel and do nothing.
@@ -70,6 +71,7 @@ If something is off:
 | Water but no creatures | Look for `Radio:` lines on serial; the statistics view shows whether any frames arrive |
 | `RADIO FAILED` on the panel | The reason is on serial |
 | Brightness wanders by itself | The potentiometer jumper JP2 is missing: fit it, or set `USE_POT` to 0 in `config.h` |
+| Encoder push does nothing | Fit the jumper on JP6 pins 9-10, and only that one: the other four JP6 pairs must stay open for the panel. Serial prints `Encoder pushed` when the push arrives |
 | Flicker | Set `PANEL_COLOR_DEPTH` to 8 in `config.h` |
 | Want to rule out the radio | Set `AQUARIUM_DEMO` to 1 for an invented population |
 
