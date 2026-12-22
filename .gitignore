@@ -3,3 +3,5 @@ build/
 *.elf
 .vscode/
 secrets.h
+tools/sim/build/
+node_modules/
