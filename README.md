@@ -26,8 +26,8 @@ Phones change their private address now and then, and use fresh ones while scann
 ## Build
 
 1. Open this folder in Arduino IDE (the sketch is `tm-slop.ino`; keep the folder name `tm-slop`).
-2. Boards Manager: install **esp32** by Espressif. Built with version 4.0.0.
-3. Library Manager: install **ESP32 HUB75 LED MATRIX PANEL DMA Display** (built with 3.1.3) and **Adafruit GFX Library** (2.0.1), accepting its dependency **Adafruit BusIO**. Wi-Fi support ships with the esp32 core.
+2. Boards Manager: install **esp32** by Espressif. Compiles with 3.3.3 and 4.0.0.
+3. Library Manager: install **ESP32 HUB75 LED MATRIX PANEL DMA Display** (compiles with 3.0.13 and 3.1.3) and **Adafruit GFX Library** (1.12.6 or 2.0.1), accepting its dependency **Adafruit BusIO**. Wi-Fi support ships with the esp32 core.
 4. Tools menu:
 
    | Setting | Value |
