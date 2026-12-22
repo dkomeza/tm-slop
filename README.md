@@ -16,7 +16,7 @@ An ESP32-S3 driving a 64x32 HUB75 LED matrix as an aquarium whose creatures are 
 | Stronger signal | Bigger fish, further to the front |
 | More traffic | Swims faster, blows more bubbles |
 | Randomised (private) address | Translucent ghost fish |
-| Goes quiet | Swims off after 90 s (25 s if it was only heard once or twice) |
+| Goes quiet | Swims off after 90 s (25 s if only one to three frames were heard) |
 | An access point | A coral, coloured by a hash of the network name, taller when near, tips light up with traffic |
 | A deauthentication frame | A shark, at most one every 30 s |
 | More than 18 devices | The nearest and busiest are fish, the rest drift by as plankton specks |
