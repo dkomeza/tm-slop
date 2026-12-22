@@ -27,7 +27,7 @@
 #define ZONE_MIN_KB 100
 
 // The game runs in the Arduino loop task.
-SET_LOOP_TASK_STACK_SIZE(20 * 1024);
+SET_LOOP_TASK_STACK_SIZE(12 * 1024);
 
 static MatrixPanel_I2S_DMA *matrix = nullptr;
 static Preferences prefs;
@@ -83,12 +83,19 @@ static bool startPanel() {
 }
 
 static void showFrame(const uint8_t *rgb) {
+  // After a flip the panel finishes showing the old buffer first, and not every
+  // library version waits for that. Do not draw into it before then.
+  static uint32_t flipped = 0;
+  const uint32_t refresh = 1 + 1000 / max(30, (int)matrix->calculated_refresh_rate);
+  while (millis() - flipped <= refresh) delay(1);
+
   for (int y = 0; y < PANEL_H; y++) {
     for (int x = 0; x < PANEL_W; x++, rgb += 3) {
       matrix->drawPixelRGB888(x, y, rgb[0], rgb[1], rgb[2]);
     }
   }
   matrix->flipDMABuffer();
+  flipped = millis();
 }
 
 // Shows an error until the board is reset, on the panel and the serial port.

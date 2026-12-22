@@ -93,6 +93,9 @@ static const int f_h = SCREENWIDTH/2;
 // pulls out to 0.5x in 1 second
 #define M_ZOOMOUT       ((int) (FRACUNIT/1.02))
 
+// HUB75 port: a whole level is unreadable on 64 LEDs, show this much around the player
+#define MAPVIEWWIDTH    (2048*(1<<MAPBITS))
+
 #define PLAYERRADIUS    (16*(1<<MAPBITS)) // e6y
 
 // translates between frame-buffer and map distances
@@ -231,7 +234,7 @@ static void AM_changeWindowLoc(void)
 //
 static void AM_initVariables(void)
 {
-    _g->automapmode |= am_active;
+    _g->automapmode |= am_active | am_follow;
 
     _g->f_oldloc.x = INT_MAX;
 
@@ -259,7 +262,7 @@ static void AM_initVariables(void)
 static void AM_LevelInit(void)
 {
     AM_findMinMaxBoundaries();
-    _g->scale_mtof = FixedDiv(_g->min_scale_mtof, (int) (0.7*FRACUNIT));
+    _g->scale_mtof = FixedDiv(f_w<<FRACBITS, MAPVIEWWIDTH);
     if (_g->scale_mtof > _g->max_scale_mtof)
         _g->scale_mtof = _g->min_scale_mtof;
     _g->scale_ftom = FixedDiv(FRACUNIT, _g->scale_mtof);

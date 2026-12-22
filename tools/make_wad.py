@@ -25,7 +25,7 @@ ROOT = os.path.dirname(HERE)
 OUTPUT = os.path.join(ROOT, 'src', 'doom', 'doom_wad_data.c')
 
 SHAREWARE_19 = 'f0cefca49926d00903cf57551d901abe'
-MAX_SIZE = 5 * 1024 * 1024      # what the app partition has room for
+MAX_SIZE = 3400 * 1024          # what the 4 MB partition table has room for
 
 MAP_LUMPS = ['THINGS', 'LINEDEFS', 'SIDEDEFS', 'VERTEXES', 'SEGS', 'SSECTORS',
              'NODES', 'SECTORS', 'REJECT', 'BLOCKMAP']
