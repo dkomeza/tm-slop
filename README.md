@@ -78,6 +78,18 @@ What keeps it from settling:
 - **First hour:** the survivors diversify. New colours appear every few minutes, a comet or two lands, and you may see the first hunters or an early change of era.
 - **After days:** dozens of eras, thousands of species, and creatures unrelated in shape or colour to the first ones. Quiet, sparse periods and crashes are part of it.
 
+## What the simulation runs showed
+
+Five universes ran on a desktop for 4.0 to 4.6 simulated days each (21 days in total):
+
+- None died out. Hourly mean population stayed between 73 and 269 cells (average 163 to 175); the lowest moment was 28.
+- Three to four species of five or more cells coexist at a time. 1,400 to 2,000 new ones are founded per day, nearly all short-lived.
+- The era changed 22 to 29 times per universe. About three in five ended of old age, nearly all the rest from stagnation.
+- Hunting happened in 72 to 93% of hours. The world was nearly motionless in 0 to 4% of them.
+- The average genome stayed well away from anything seen more than three hours earlier, right to the end. That distance rose over the run in three universes and fell in two; brief near-returns to an earlier state happened in two.
+
+Killing every cell by hand was tested separately: life came back each time, with a new era. Months have not been simulated, and none of this has been confirmed on the panel yet.
+
 ## Persistence and flash wear
 
 A checkpoint holds everything: cells, genomes, fields, charts, fossils, random generator. It is about 15 KB (18.4 KB at most).
@@ -107,10 +119,12 @@ Everything in `src/` is plain C++ and runs on a desktop:
 SIM="src/universe.cpp src/renderer.cpp"
 g++ -O2 -march=native host/sim.cpp $SIM -o /tmp/sim
 mkdir -p /tmp/frames && /tmp/sim 1 2 60 /tmp/frames 180   # seed 1, 2 days, log hourly, a frame every 3 h
+python3 host/report.py sim.log...   # summarise saved output of sim
 python3 host/sheet.py /tmp/sheet.png 6 5 /tmp/frames/*.ppm
 
 g++ -O2 host/views.cpp $SIM -o /tmp/views && /tmp/views 1 30 /tmp/frames
 g++ -O2 host/test_checkpoint.cpp src/checkpoint.cpp src/universe.cpp -o /tmp/tc && /tmp/tc
+g++ -O2 host/test_extinction.cpp src/universe.cpp -o /tmp/te && /tmp/te
 g++ -O2 host/test_panel_curve.cpp -o /tmp/tp && /tmp/tp
 ```
 
