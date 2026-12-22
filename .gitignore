@@ -3,3 +3,9 @@ build/
 *.elf
 .vscode/
 secrets.h
+__pycache__/
+
+# Doom game data is copyrighted: never commit it
+*.wad
+*.WAD
+src/doom/doom_wad_data.c
