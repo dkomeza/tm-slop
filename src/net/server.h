@@ -47,7 +47,8 @@ class Server : public Outbox {
   int connCount() const;
 
  private:
-  static constexpr int TX_CAP = 2560;
+  // Must hold the 1 KB canvas snapshot frame plus a few queued messages.
+  static constexpr int TX_CAP = 1792;
   static constexpr int RX_CAP = 256;
   enum : uint8_t { CS_FREE, CS_REQ, CS_RESP, CS_WS, CS_DRAIN };
 

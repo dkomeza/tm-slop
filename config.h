@@ -8,8 +8,24 @@
 #define PANEL_CHAIN 1
 
 // 0-255. A fully white 64x32 panel can pull ~4 A at 5 V, so start low
-// and only raise this when the panel has its own 5 V supply.
+// and only raise this when the panel has its own 5 V supply. This is the
+// brightness used when the potentiometer is not available.
 #define PANEL_BRIGHTNESS 64
+
+// Brightness range covered by the potentiometer (VR1).
+#define PANEL_BRIGHTNESS_MIN 6
+#define PANEL_BRIGHTNESS_MAX 255
+// 1 = potentiometer sets the brightness (falls back to PANEL_BRIGHTNESS if
+// the pin is found floating at boot, i.e. JP2 is not fitted). 0 = ignore it.
+#define POT_BRIGHTNESS 1
+
+// Software current limit. The firmware estimates the panel current of every
+// frame and turns the brightness down when a frame would exceed PANEL_MAX_MA,
+// so a canvas painted solid white cannot brown out the supply even with the
+// potentiometer at maximum. Set PANEL_MAX_MA to what your 5 V supply can
+// spare for the panel.
+#define PANEL_FULL_WHITE_MA 4000
+#define PANEL_MAX_MA 2000
 
 // HUB75 pins. The panel is driven through the two 74AHC245 buffers, which
 // reuse the LCD, switch and encoder nets, so each pin is listed with the
@@ -35,3 +51,25 @@
 #define PIN_SW1 5       // active low, 47k pull-up on the board
 #define PIN_ENC_PUSH 21 // active low, 47k pull-up on the board (JP6 9-10)
 #define PIN_POT 4       // VR1 on AIN, needs JP2 fitted
+
+// ---- Party console ---------------------------------------------------------
+
+// Open Wi-Fi network the phones join. Keep it short: it is drawn on the
+// panel in large letters (5 characters fit next to the QR code) and encoded
+// in the join QR code (8 characters is the most that fits).
+#define PARTY_SSID "PARTY"
+#define PARTY_WIFI_CHANNEL 6
+
+// Phones that may be on the network at once. 8 is the ceiling: the DHCP
+// server built into the ESP32 Arduino core only keeps 8 leases
+// (CONFIG_LWIP_DHCPS_MAX_STATION_NUM=8). See README.
+#define PARTY_MAX_PHONES 8
+
+// The console's address. A public-looking address rather than 192.168.4.1
+// because some Android builds (notably Samsung) only raise the "sign in to
+// network" prompt for those. It is also what players type into a normal
+// browser.
+#define PARTY_IP 4, 3, 2, 1
+
+// 1 = show a "join this Wi-Fi" QR code in the lobby, 0 = large text only.
+#define PARTY_SHOW_QR 1

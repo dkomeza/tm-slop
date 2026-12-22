@@ -18,7 +18,11 @@ static constexpr int MAX_HEADER_BYTES = 6000;
 static constexpr int RATE_MSGS = 120;    // per second, per connection
 static constexpr int RATE_BYTES = 6000;  // per second, per connection
 
-static bool wouldBlock() { return errno == EAGAIN || errno == EWOULDBLOCK || errno == EINTR; }
+// "Try again later": includes lwIP running short of buffers for a moment.
+static bool wouldBlock() {
+  return errno == EAGAIN || errno == EWOULDBLOCK || errno == EINTR || errno == ENOMEM ||
+         errno == ENOBUFS;
+}
 
 static char lower(char c) { return (c >= 'A' && c <= 'Z') ? (char)(c + 32) : c; }
 
