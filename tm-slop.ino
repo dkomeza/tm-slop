@@ -14,6 +14,7 @@
 
 #include <WiFi.h>
 #include <esp_netif.h>
+#include <esp_heap_caps.h>
 #include <esp_wifi.h>
 #include <driver/rtc_io.h>
 
@@ -51,16 +52,111 @@ static void showFrame() {
   matrix->flipDMABuffer();
 }
 
-static void fatal(const char *line1, const char *line2) {
-  Serial.printf("FATAL: %s %s\n", line1, line2);
+// ---- memory ---------------------------------------------------------------------
+//
+// No PSRAM on this board: the panel driver, Wi-Fi, lwIP and every task stack
+// share about 258 KB of internal heap. The panel driver takes its share first
+// (it needs DMA-capable memory in fairly large pieces, and library 3.0.13
+// crashes instead of failing cleanly when the second descriptor list does
+// not fit), so its needs are worked out and test-allocated before begin().
+
+// Free heap at each start-up step, kept so the numbers can be repeated on
+// Serial later (the first lines scroll by before a monitor is attached).
+static uint32_t bootHeap[4];  // at start, panel running, Wi-Fi up, server running
+
+static void heapLine(const char *when, int step = -1) {
+  uint32_t freeNow = heap_caps_get_free_size(MALLOC_CAP_INTERNAL);
+  if (step >= 0 && step < 4) bootHeap[step] = freeNow;
+  Serial.printf("[mem] %-22s free %6u  largest block %6u  min ever %6u  | DMA-capable: free %6u largest %6u\n",
+                when, (unsigned)freeNow, (unsigned)heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL),
+                (unsigned)heap_caps_get_minimum_free_size(MALLOC_CAP_INTERNAL),
+                (unsigned)heap_caps_get_free_size(MALLOC_CAP_DMA),
+                (unsigned)heap_caps_get_largest_free_block(MALLOC_CAP_DMA));
+}
+
+// What the HUB75 library is going to allocate. (Methods rather than free
+// functions: the Arduino IDE hoists prototypes of free functions above this
+// struct, where the type is not yet known.)
+struct PanelNeed {
+  uint32_t rowBytes;   // one block per pair of rows, per buffer
+  int rowBlocks;
+  uint32_t listBytes;  // one DMA descriptor list per buffer
+  int listBlocks;
+  uint32_t total;
+  int refreshHz;
+
+  // Mirrors MatrixPanel_I2S_DMA::setupDMA() of the HUB75 library (3.0.13 and
+  // 3.1.3 agree): row buffers of width * depth 16-bit words, and a descriptor
+  // list whose length depends on how many of the low bits are shown only
+  // once per frame ("lsbMsbTransitionBit"), which the library picks to reach
+  // its minimum refresh rate (60 Hz) at its default 8 MHz pixel clock.
+  void work(int depth, bool doubleBuffer) {
+    const int width = PANEL_WIDTH * PANEL_CHAIN;
+    const int rowPairs = PANEL_HEIGHT / 2;
+    const uint32_t nsPerLatch = (uint32_t)width * 125;  // 8 MHz: 125 ns per pixel
+    int transition = 0, hz = 0;
+    for (;;) {
+      uint32_t nsPerRow = (uint32_t)depth * nsPerLatch;
+      for (int i = transition + 1; i < depth; i++) nsPerRow += (1u << (i - transition - 1)) * nsPerLatch;
+      hz = (int)(1000000000UL / (nsPerRow * (uint32_t)rowPairs));
+      if (hz > 60 || transition >= depth - 1) break;
+      transition++;
+    }
+    const int dmaMax = 4092;  // the library's DMA_MAX
+    int perRow = (width * depth * 2 + dmaMax - 1) / dmaMax;
+    for (int i = transition + 1; i < depth; i++) {
+      perRow += (1 << (i - transition - 1)) * ((width * 2 + dmaMax - 1) / dmaMax);
+    }
+    rowBytes = (uint32_t)width * depth * 2;
+    rowBlocks = rowPairs * (doubleBuffer ? 2 : 1);
+    listBytes = (uint32_t)perRow * rowPairs * 12;  // sizeof(dma_descriptor_t)
+    listBlocks = doubleBuffer ? 2 : 1;
+    total = rowBytes * rowBlocks + listBytes * listBlocks;
+    refreshHz = hz;
+  }
+
+  // Allocates what the library is about to, in the same order and with a
+  // little slack, and frees it again. Nothing else is running yet, so if
+  // this works, so will begin().
+  bool fits() const {
+    void *blocks[2 * (PANEL_HEIGHT / 2) + 2];
+    int count = 0;
+    bool ok = true;
+    for (int i = 0; ok && i < rowBlocks; i++) {
+      void *p = heap_caps_malloc(rowBytes + 64, MALLOC_CAP_INTERNAL | MALLOC_CAP_DMA);
+      if (p) blocks[count++] = p; else ok = false;
+    }
+    for (int i = 0; ok && i < listBlocks; i++) {
+      void *p = heap_caps_malloc(listBytes + listBytes / 8, MALLOC_CAP_DMA);
+      if (p) blocks[count++] = p; else ok = false;
+    }
+    while (count) heap_caps_free(blocks[--count]);
+    return ok;
+  }
+};
+
+// Without a panel there is nothing to draw the message on: say it on Serial,
+// keep saying it, and do not crash.
+static void fatalNoPanel(const char *why) {
   for (;;) {
+    Serial.printf("FATAL: %s\n", why);
+    heapLine("at failure");
+    delay(3000);
+  }
+}
+
+// With the panel running: message on the panel and, repeated, on Serial.
+static void fatal(const char *line1, const char *line2) {
+  for (;;) {
+    Serial.printf("FATAL: %s %s\n", line1, line2);
+    heapLine("at failure");
     if (matrix) {
       frame.clear();
       frame.text5c(pc::W / 2, 6, line1, pc::RGB{255, 40, 40});
       frame.text3c(pc::W / 2, 20, line2, pc::RGB{200, 200, 200});
       showFrame();
     }
-    delay(500);
+    delay(3000);
   }
 }
 
@@ -204,11 +300,44 @@ void setup() {
   HUB75_I2S_CFG config(PANEL_WIDTH, PANEL_HEIGHT, PANEL_CHAIN, pins);
   config.double_buff = true;  // draw off-screen, flip once per frame
 
+  // The panel goes first, while the heap is still in one piece. Pick the
+  // deepest colour depth that fits and leaves room for the network.
+  heapLine("at start", 0);
+  int depth = PANEL_COLOR_DEPTH;
+  if (depth > 8) depth = 8;  // the frame is 8 bits per channel; more only costs RAM
+  PanelNeed need;
+  for (;;) {
+    need.work(depth, true);
+    uint32_t freeNow = heap_caps_get_free_size(MALLOC_CAP_INTERNAL);
+    bool last = depth <= PANEL_COLOR_DEPTH_MIN;
+    uint32_t keep = last ? (uint32_t)HEAP_MIN_AFTER_PANEL : (uint32_t)HEAP_RESERVE_AFTER_PANEL;
+    if (freeNow >= need.total + keep && need.fits()) {
+      if (freeNow < need.total + (uint32_t)HEAP_RESERVE_AFTER_PANEL) {
+        Serial.println("[mem] WARNING: less memory left for the network than planned; expect trouble "
+                       "with many phones. Please report the [mem] lines.");
+      }
+      break;
+    }
+    Serial.printf("[mem] %d-bit colour: panel needs %u bytes, want %u left for the network, %u free: %s\n",
+                  depth, (unsigned)need.total, (unsigned)keep, (unsigned)freeNow,
+                  last ? "giving up" : "trying one bit less");
+    if (last) {
+      fatalNoPanel("not enough free memory for the panel plus Wi-Fi. Check that Tools > PSRAM is "
+                   "Disabled and that nothing was added to the sketch; see Memory in the README.");
+    }
+    depth--;
+  }
+  Serial.printf("[mem] panel: %d-bit colour, double buffered: %d x %u + %d x %u = %u bytes, about %d Hz refresh\n",
+                depth, need.rowBlocks, (unsigned)need.rowBytes, need.listBlocks, (unsigned)need.listBytes,
+                (unsigned)need.total, need.refreshHz);
+  config.setPixelColorDepthBits((uint8_t)depth);
+
   matrix = new MatrixPanel_I2S_DMA(config);
   if (!matrix->begin()) {
-    Serial.println("Matrix init failed (not enough DMA memory?)");
-    while (true) delay(1000);
+    matrix = nullptr;
+    fatalNoPanel("the HUB75 library could not start the panel (begin() failed)");
   }
+  heapLine("panel running", 1);
   appliedBrightness = PANEL_BRIGHTNESS;
   matrix->setBrightness8(appliedBrightness);
 
@@ -217,7 +346,11 @@ void setup() {
   showFrame();
 
   detectPot();
+  if (heap_caps_get_free_size(MALLOC_CAP_INTERNAL) < (uint32_t)HEAP_MIN_AFTER_PANEL) {
+    fatal("MEMORY", "TOO LOW FOR WIFI");
+  }
   startWifi();
+  heapLine("wifi access point up", 2);
 
   pc::AppConfig appCfg;
   appCfg.ssid = PARTY_SSID;
@@ -232,10 +365,13 @@ void setup() {
   srvCfg.maxWsPerIp = 2;
   srvCfg.page = pc::PAGE_GZ;
   srvCfg.pageLen = pc::PAGE_GZ_LEN;
-  if (!server.begin(srvCfg, &app)) fatal("NET", "SERVER START FAILED");
+  if (!server.begin(srvCfg, &app)) fatal("NET", "SERVER FAILED");
 
-  xTaskCreatePinnedToCore(netTask, "party-net", 6144, nullptr, 3, nullptr, 0);
-  Serial.printf("Party console ready. Free heap %u bytes.\n", (unsigned)ESP.getFreeHeap());
+  if (xTaskCreatePinnedToCore(netTask, "party-net", 6144, nullptr, 3, nullptr, 0) != pdPASS) {
+    fatal("NET", "TASK NO MEMORY");
+  }
+  heapLine("server running", 3);
+  Serial.println("Party console ready.");
 }
 
 void loop() {
@@ -269,16 +405,26 @@ void loop() {
       online = app.onlineCount();
       sockets = server.connCount();
     }
+    uint32_t heapFree = heap_caps_get_free_size(MALLOC_CAP_INTERNAL);
     Serial.printf("[%lus] phones on wifi %d, players %d, sockets %d | %.1f fps, worst frame %lu ms | "
-                  "heap %u (min %u) | ws opened %lu closed %lu msgs %lu, http %lu, dns %lu, "
-                  "errors %lu, flood kicks %lu, timeouts %lu | brightness %u\n",
+                  "heap free %u, min ever %u, largest block %u%s | ws opened %lu closed %lu msgs %lu, "
+                  "http %lu, dns %lu, errors %lu, flood kicks %lu, timeouts %lu | brightness %u\n",
                   (unsigned long)(now / 1000), WiFi.softAPgetStationNum(), online, sockets,
                   framesDrawn * 1000.0f / (float)(now - lastReport), (unsigned long)worstFrameMs,
-                  (unsigned)ESP.getFreeHeap(), (unsigned)ESP.getMinFreeHeap(),
+                  (unsigned)heapFree, (unsigned)heap_caps_get_minimum_free_size(MALLOC_CAP_INTERNAL),
+                  (unsigned)heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL),
+                  heapFree < (uint32_t)HEAP_LOW_WATER ? " LOW MEMORY" : "",
                   (unsigned long)st.wsOpened, (unsigned long)st.wsClosed,
                   (unsigned long)st.wsMessages, (unsigned long)st.httpRequests,
                   (unsigned long)st.dnsQueries, (unsigned long)st.protocolErrors,
                   (unsigned long)st.rateKicks, (unsigned long)st.timeouts, appliedBrightness);
+    static uint8_t reports = 0;
+    if (reports++ % 6 == 0) {  // once a minute, for whoever opened the monitor late
+      Serial.printf("[mem] free heap during start-up: %u at start, %u panel running, %u wifi up, "
+                    "%u server running\n",
+                    (unsigned)bootHeap[0], (unsigned)bootHeap[1], (unsigned)bootHeap[2],
+                    (unsigned)bootHeap[3]);
+    }
     lastReport = now;
     framesDrawn = 0;
     worstFrameMs = 0;

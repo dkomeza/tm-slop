@@ -27,6 +27,30 @@
 #define PANEL_FULL_WHITE_MA 4000
 #define PANEL_MAX_MA 2000
 
+// Colour depth of the panel driver in bits per channel (4-8). This is the
+// main RAM knob: the HUB75 library keeps two frame buffers plus two DMA
+// descriptor lists on the heap, and their size grows with the depth.
+// For this 64x32 panel with double buffering (library 3.0.13 / 3.1.3):
+//   8 bit: 57.3 KB, ~110 Hz refresh      6 bit: 36.9 KB, ~210 Hz refresh
+//   7 bit: 53.2 KB, ~110 Hz refresh      5 bit: 26.6 KB, ~400 Hz refresh
+// The games use flat, saturated colours, so 6 bit looks the same as 8 here,
+// leaves 20 KB more for Wi-Fi and refreshes twice as often (kinder to phone
+// cameras). At start-up the sketch checks the heap and steps the depth down
+// by itself, to PANEL_COLOR_DEPTH_MIN at the lowest, if this does not fit.
+#define PANEL_COLOR_DEPTH 6
+#define PANEL_COLOR_DEPTH_MIN 4
+
+// Heap that should still be free once the panel driver has its memory, for
+// Wi-Fi, lwIP, the network task and the worst case of every socket's send
+// buffer being full at once (see "Memory" in the README). The start-up check
+// lowers the colour depth until this holds. If even PANEL_COLOR_DEPTH_MIN
+// leaves less than HEAP_MIN_AFTER_PANEL, the sketch stops with a message on
+// Serial instead of starting Wi-Fi with too little memory.
+#define HEAP_RESERVE_AFTER_PANEL 150000
+#define HEAP_MIN_AFTER_PANEL 90000
+// The 10-second status line shouts when free heap drops below this.
+#define HEAP_LOW_WATER 30000
+
 // HUB75 pins. The panel is driven through the two 74AHC245 buffers, which
 // reuse the LCD, switch and encoder nets, so each pin is listed with the
 // schematic net that carries it.
