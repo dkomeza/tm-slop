@@ -295,6 +295,7 @@ typedef struct mobj_s
     // Movement direction, movement generation (zig-zagging).
 
     unsigned short movedir: 4;
+    unsigned short skiplook: 1;     // see P_LookForPlayers
 
     // If >0, the current target will be chased no
     // matter what (even if shot by another object)

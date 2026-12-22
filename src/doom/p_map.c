@@ -295,7 +295,7 @@ boolean PIT_CheckLine (const line_t* ld)
   if (LN_SPECIAL(ld))
   {
       // 1/11/98 killough: remove limit on lines hit, by array doubling
-      if (_g->numspechit < 4)
+      if (_g->numspechit < MAXSPECHIT)
       {
         _g->spechit[_g->numspechit++] = ld;
       }
@@ -421,10 +421,7 @@ static boolean PIT_CheckThing(mobj_t *thing) // killough 3/26/98: make static
   // killough 4/11/98: Treat no-clipping things as not blocking
   // ...but not in demo_compatibility mode
 
-  return !(thing->flags & MF_SOLID)
-    || ((thing->flags & MF_NOCLIP || !(_g->tmthing->flags & MF_SOLID)));
-
-  // return !(thing->flags & MF_SOLID);   // old code -- killough
+  return !(thing->flags & MF_SOLID);
 }
 
 // This routine checks for Lost Souls trying to be spawned      // phares
@@ -526,8 +523,8 @@ boolean P_CheckPosition (mobj_t* thing,fixed_t x,fixed_t y)
   _g->floorline = _g->blockline = _g->ceilingline = NULL; // killough 8/1/98
 
   // Whether object can get out of a sticky situation:
-  _g->tmunstuck = P_MobjIsPlayer(thing) &&          /* only players */
-    P_MobjIsPlayer(thing)->mo == thing; /* not under old demos */
+  // Not in v1.9.
+  _g->tmunstuck = false;
 
   // The base floor / ceiling is from the subsector
   // that contains the point.
@@ -615,17 +612,8 @@ boolean P_TryMove(mobj_t* thing,fixed_t x,fixed_t y,
        */
 
         if (!(thing->flags & (MF_DROPOFF|MF_FLOAT))) {
-            if (!dropoff || (dropoff==2 &&  // large jump down (e.g. dogs)
-                             (_g->tmfloorz-_g->tmdropoffz > 128*FRACUNIT ||
-                              !thing->target || thing->target->z >_g->tmdropoffz)))
-            {
-                if (_g->tmfloorz - _g->tmdropoffz > 24*FRACUNIT)
-                    return false;
-            }
-            else { /* dropoff allowed -- check for whether it fell more than 24 */
-                _g->felldown = !(thing->flags & MF_NOGRAVITY) &&
-                        thing->z - _g->tmfloorz > 24*FRACUNIT;
-            }
+            if (_g->tmfloorz - _g->tmdropoffz > 24*FRACUNIT)
+                return false;       // v1.9: never move off a ledge
         }
     }
 
@@ -766,8 +754,7 @@ void P_HitSlideLine (const line_t* ld)
     // The moveangle+=10 breaks v1.9 demo compatibility in
     // some demos, so it needs demo_compatibility switch.
 
-    moveangle += 10; // prevents sudden path reversal due to        // phares
-    // rounding error                              //   |
+    // tm-slop: left out, it does break DEMO1-3
     deltaangle = moveangle-lineangle;                                 //   V
     movelen = P_AproxDistance (_g->tmxmove, _g->tmymove);
     //   |
@@ -1116,7 +1103,6 @@ boolean PTR_ShootTraverse (intercept_t* in)
         // fix bullet-eaters -- killough:
         // WARNING: Almost all demos will lose sync without this
         // demo_compatibility flag check!!! killough 1/18/98
-      if (LN_BACKSECTOR(li)->ceilingheight < z)
         return false;
       }
 

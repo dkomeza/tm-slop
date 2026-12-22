@@ -352,7 +352,7 @@ boolean P_BlockLinesIterator(int x, int y, boolean func(const line_t*))
     // Most demos go out of sync, and maybe other problems happen, if we
     // don't consider linedef 0. For safety this should be qualified.
 
-    list++;     // skip 0 starting delimiter                      // phares
+    // tm-slop: so do not skip it, DEMO1-3 depend on it
 
     const int vcount = _g->validcount;
 

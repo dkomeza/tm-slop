@@ -259,12 +259,12 @@ inline fixed_t CONSTFUNC FixedMul(fixed_t a, fixed_t b)
 
 static CONSTFUNC int SlopeDiv(unsigned num, unsigned den)
 {
-    den = den >> 8;
-
-    if (den == 0)
+    // The exact division of v1.9 instead of GBADoom's approximation: the
+    // demos depend on it, and the ESP32-S3 divides in hardware.
+    if (den < 512)
         return SLOPERANGE;
 
-    const unsigned int ans = FixedApproxDiv(num << 3, den) >> FRACBITS;
+    const unsigned int ans = (num << 3) / (den >> 8);
 
     return (ans <= SLOPERANGE) ? ans : SLOPERANGE;
 }
@@ -2952,7 +2952,7 @@ static int P_DivlineSide(fixed_t x, fixed_t y, const divline_t *node)
   fixed_t left, right;
   return
     !node->dx ? x == node->x ? 2 : x <= node->x ? node->dy > 0 : node->dy < 0 :
-    !node->dy ? (y) == node->y ? 2 : y <= node->y ? node->dx < 0 : node->dx > 0 :
+    !node->dy ? (x) == node->y ? 2 /* sic, v1.9 */ : y <= node->y ? node->dx < 0 : node->dx > 0 :
     (right = ((y - node->y) >> FRACBITS) * (node->dx >> FRACBITS)) <
     (left  = ((x - node->x) >> FRACBITS) * (node->dy >> FRACBITS)) ? 0 :
     right == left ? 2 : 1;
@@ -3216,38 +3216,29 @@ void P_MobjThinker (mobj_t* mobj)
 //
 // P_RunThinkers
 //
-// killough 4/25/98:
-//
-// Fix deallocator to stop using "next" pointer after node has been freed
-// (a Doom bug).
-//
-// Process each thinker. For thinkers which are marked deleted, we must
-// load the "next" pointer prior to freeing the node. In Doom, the "next"
-// pointer was loaded AFTER the thinker was freed, which could have caused
-// crashes.
-//
-// But if we are not deleting the thinker, we should reload the "next"
-// pointer after calling the function, in case additional thinkers are
-// added at the end of the list.
-//
-// killough 11/98:
-//
-// Rewritten to delete nodes implicitly, by making currentthinker
-// external and using P_RemoveThinkerDelayed() implicitly.
+// The next pointer is read after the call, so that a thinker added by the last
+// one still runs in the same tic (v1.9 does that and the demos depend on it).
+// Removal is delayed: see P_RemoveThinker().
 //
 
 void P_RunThinkers (void)
 {
     thinker_t* th = thinkercap.next;
-    thinker_t* th_end = &thinkercap;
 
-    while(th != th_end)
+    while (th != &thinkercap)
     {
-        thinker_t* th_next = th->next;
-        if(th->function)
-            th->function(th);
-
-        th = th_next;
+        if (th->function == P_RemoveThinkerDelayed || th->function == P_RemoveThingDelayed)
+        {
+            thinker_t* removed = th;
+            th = th->next;
+            removed->function(removed);
+        }
+        else
+        {
+            if (th->function)
+                th->function(th);
+            th = th->next;
+        }
     }
 }
 

@@ -340,7 +340,8 @@ int         tmunstuck;     /* killough 8/1/98: whether to allow unsticking */
 // but don't process them until the move is proven valid
 
 // 1/11/98 killough: removed limit on special lines crossed
-const line_t *spechit[4];                // new code -- killough
+#define MAXSPECHIT 8
+const line_t *spechit[MAXSPECHIT];                // new code -- killough
 
 int numspechit;
 

@@ -119,7 +119,7 @@ static void P_BringUpWeapon(player_t *player)
   player->pendingweapon = wp_nochange;
   // killough 12/98: prevent pistol from starting visibly at bottom of screen:
   player->psprites[ps_weapon].sy =
-WEAPONBOTTOM+FRACUNIT*2;
+WEAPONBOTTOM;
 
   P_SetPsprite(player, ps_weapon, newstate);
 }
@@ -408,6 +408,29 @@ boolean P_CheckAmmo(player_t *player)
   if (ammo == am_noammo || player->ammo[ammo] >= count)
     return true;
 
+  // Out of ammo, pick a weapon to change to, as v1.9 does.
+
+  if (player->weaponowned[wp_plasma] && player->ammo[am_cell] && _g->gamemode != shareware)
+    player->pendingweapon = wp_plasma;
+  else if (player->weaponowned[wp_supershotgun] && player->ammo[am_shell] > 2 && _g->gamemode == commercial)
+    player->pendingweapon = wp_supershotgun;
+  else if (player->weaponowned[wp_chaingun] && player->ammo[am_clip])
+    player->pendingweapon = wp_chaingun;
+  else if (player->weaponowned[wp_shotgun] && player->ammo[am_shell])
+    player->pendingweapon = wp_shotgun;
+  else if (player->ammo[am_clip])
+    player->pendingweapon = wp_pistol;
+  else if (player->weaponowned[wp_chainsaw])
+    player->pendingweapon = wp_chainsaw;
+  else if (player->weaponowned[wp_missile] && player->ammo[am_misl])
+    player->pendingweapon = wp_missile;
+  else if (player->weaponowned[wp_bfg] && player->ammo[am_cell] > BFGCELLS && _g->gamemode != shareware)
+    player->pendingweapon = wp_bfg;
+  else
+    player->pendingweapon = wp_fist;
+
+  P_SetPsprite(player, ps_weapon, weaponinfo[player->readyweapon].downstate);
+
   return false;
 }
 
@@ -518,15 +541,7 @@ void A_ReFire(player_t *player, pspdef_t *psp)
 
 void A_CheckReload(player_t *player, pspdef_t *psp)
 {
-  if (!P_CheckAmmo(player))
-  {
-    /* cph 2002/08/08 - In old Doom, P_CheckAmmo would start the weapon lowering
-     * immediately. This was lost in Boom when the weapon switching logic was
-     * rewritten. But we must tell Doom that we don't need to complete the
-     * reload frames for the weapon here. G_BuildTiccmd will set ->pendingweapon
-     * for us later on. */
-    P_SetPsprite(player,ps_weapon,weaponinfo[player->readyweapon].downstate);
-  }
+  P_CheckAmmo(player);
 }
 
 //

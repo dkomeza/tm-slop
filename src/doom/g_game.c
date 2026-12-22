@@ -249,8 +249,6 @@ void G_BuildTiccmd(ticcmd_t* cmd)
         newweapon = P_WeaponCycleDown(&_g->player);
         side += sidemove[speed]; //Hack cancel strafe.
     }
-    else if ((_g->player.attackdown && !P_CheckAmmo(&_g->player)))
-        newweapon = P_SwitchWeapon(&_g->player);           // phares
     else
     {                                 // phares 02/26/98: Added gamemode checks
         newweapon = wp_nochange;
@@ -1299,7 +1297,8 @@ static const byte* G_ReadDemoHeader(const byte *demo_p, size_t size, boolean fai
         return NULL;
 
     _g->playeringame = *demo_p++;
-    demo_p += MIN_MAXPLAYERS - MAXPLAYERS;
+    // v1.9 demos have 4 players in the header, Boom demos 32
+    demo_p += (_g->demover < 200 ? 4 : MIN_MAXPLAYERS) - MAXPLAYERS;
 
 
     if (_g->gameaction != ga_loadgame) { /* killough 12/98: support -loadgame */

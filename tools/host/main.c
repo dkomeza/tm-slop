@@ -17,6 +17,8 @@
 //     --keys STRING     press engine keys, one per 20 frames: m menu, u up,
 //                       d down, l left, r right, e enter, b back, t map, . none
 //     --panel           simulate the panel's brightness curve
+//     --trace           print the player's position and the random index per tic,
+//                       to compare demo playback with another engine
 //     --error           draw the missing data screen and quit
 
 #include <math.h>
@@ -44,7 +46,7 @@
 void InitGlobals(void);
 
 static int opt_frames = 2000, opt_tics = 1, opt_zone = DOOM_ZONE_KB, opt_every = 50, opt_from;
-static int opt_map, opt_bot, opt_give, opt_exit, opt_panel;
+static int opt_trace, opt_map, opt_bot, opt_give, opt_exit, opt_panel;
 static const char *opt_out, *opt_keys;
 
 static int now, frame;
@@ -288,6 +290,10 @@ void I_ShowPanel(const unsigned char* rgb)
     if (opt_bot && frame > 10)
         bot();
 
+    if (opt_trace && _g->gamestate == GS_LEVEL && _g->player.mo)
+        printf("T %d %d %d %d %u %d %d\n", _g->gamemap, _g->leveltime, _g->player.mo->x, _g->player.mo->y,
+               _g->player.mo->angle, _g->prndindex, _g->player.health);
+
     report();
     now += opt_tics;
     if (++frame >= opt_frames)
@@ -303,6 +309,7 @@ int main(int argc, char** argv)
 
         if (!strcmp(a, "--bot")) opt_bot = 1;
         else if (!strcmp(a, "--give")) opt_give = 1;
+        else if (!strcmp(a, "--trace")) opt_trace = 1;
         else if (!strcmp(a, "--panel")) opt_panel = 1;
         else if (!strcmp(a, "--error"))
         {

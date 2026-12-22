@@ -123,8 +123,9 @@ void P_XYMovement (mobj_t* mo)
         // This explains the tendency for Mancubus fireballs
         // to pass through walls.
         // CPhipps - compatibility optioned
+        // tm-slop: v1.9 behaviour, for the attract demos
 
-        if (xmove > MAXMOVE/2 || ymove > MAXMOVE/2 || ((xmove < -MAXMOVE/2 || ymove < -MAXMOVE/2)))
+        if (xmove > MAXMOVE/2 || ymove > MAXMOVE/2)
         {
             ptryx = mo->x + xmove/2;
             ptryy = mo->y + ymove/2;
@@ -158,7 +159,6 @@ void P_XYMovement (mobj_t* mo)
 
                         if(ceilingBackSector && ceilingBackSector->ceilingpic == _g->skyflatnum)
                         {
-                            if (mo->z > ceilingBackSector->ceilingheight)
                             {
                                 // Hack to prevent missiles exploding
                                 // against the sky.
@@ -555,6 +555,8 @@ mobj_t* P_SpawnMobj(fixed_t x,fixed_t y,fixed_t z,mobjtype_t type)
 
     if (_g->gameskill != sk_nightmare)
         mobj->reactiontime = info->reactiontime;
+
+    mobj->skiplook = (P_Random() & 3) == 1;     // v1.9: lastlook
 
     // do not set the state with P_SetMobjState,
     // because action routines can not be called yet

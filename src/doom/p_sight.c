@@ -68,12 +68,10 @@ boolean P_CheckSight(mobj_t *t1, mobj_t *t2)
   if (_g->rejectmatrix[pnum>>3] & (1 << (pnum&7)))   // can't possibly be connected
     return false;
 
-  /* killough 11/98: shortcut for melee situations
+  /* tm-slop: left out, not in v1.9
+   * killough 11/98: shortcut for melee situations
    * same subsector? obviously visible
    * cph - compatibility optioned for demo sync, cf HR06-UV.LMP */
-  if (t1->subsector == t2->subsector)
-    return true;
-
   // An unobstructed LOS is possible.
   // Now look from eyes of t1 to any part of t2.
 

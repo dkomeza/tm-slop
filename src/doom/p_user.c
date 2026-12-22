@@ -109,8 +109,10 @@ void P_CalcHeight (player_t* player)
    * it causes bobbing jerkiness when the player moves from ice to non-ice,
    * and vice-versa.
    */
-  player->bob = (FixedMul(player->momx,player->momx) +
-        FixedMul(player->momy,player->momy))>>2;
+  // tm-slop: v1.9 uses the real momentum. The height of the weapon depends on it,
+  // and with it the time a weapon change takes.
+  player->bob = (FixedMul(player->mo->momx,player->mo->momx) +
+        FixedMul(player->mo->momy,player->mo->momy))>>2;
 
   if (player->bob > MAXBOB)
     player->bob = MAXBOB;
@@ -331,6 +333,11 @@ void P_PlayerThink (player_t* player)
     //  (read: not in the middle of an attack).
 
     newweapon = (cmd->buttons & BT_WEAPONMASK)>>BT_WEAPONSHIFT;
+
+    // v1.9 rule: "1" is the chainsaw if there is one
+    if (_g->demoplayback && newweapon == wp_fist && player->weaponowned[wp_chainsaw] &&
+        !(player->readyweapon == wp_chainsaw && player->powers[pw_strength]))
+      newweapon = wp_chainsaw;
 
     // killough 2/8/98, 3/22/98 -- end of weapon selection changes
 
