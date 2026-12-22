@@ -241,9 +241,17 @@ static void Downscale(const unsigned short* fb)
                 }
 
             const unsigned int n = XS * YS * 2;
-            out[y][x][0] = encode[(r / n) >> ENC_SHIFT];
-            out[y][x][1] = encode[(g / n) >> ENC_SHIFT];
-            out[y][x][2] = encode[(b / n) >> ENC_SHIFT];
+            // The panel rounds down to its few steps, so spread the remainder
+            // over 2x2 LEDs; dark areas would lose their shading otherwise
+            static const unsigned char order[2][2] = {{0, 2}, {3, 1}};
+            const unsigned int d = order[y & 1][x & 1] * ((LIN_ONE + 1) >> (PANEL_COLOR_BITS + 2));
+
+            r = r / n + d;
+            g = g / n + d;
+            b = b / n + d;
+            out[y][x][0] = encode[(r > LIN_ONE ? LIN_ONE : r) >> ENC_SHIFT];
+            out[y][x][1] = encode[(g > LIN_ONE ? LIN_ONE : g) >> ENC_SHIFT];
+            out[y][x][2] = encode[(b > LIN_ONE ? LIN_ONE : b) >> ENC_SHIFT];
         }
     }
 }

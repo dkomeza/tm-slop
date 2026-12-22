@@ -102,7 +102,7 @@ seconds:
 ```
 
 (The numbers here are only an example.) `fps` is the frame rate, `zone` and
-`peak` the game's own memory out of 204800 bytes, `heap` what is left for
+`peak` the game's own memory out of 196608 bytes, `heap` what is left for
 everything else, and `stack` the unused part of the game's stack.
 
 ## How it works
@@ -112,7 +112,7 @@ everything else, and `stack` the unused part of the game's stack.
   unless the panel has its own 5 V supply.
 - `src/doom/`: the engine. It draws 128x64 pixels, `panel_view.c` averages them
   down to 64x32 and draws menus, texts and status in a 3x5 font. Level data stays
-  in flash; everything else lives in one 200 KB block.
+  in flash; everything else lives in one 192 KB block.
 - `tools/host/`: runs the same engine on a Linux PC and writes the panel frames
   to a PNG. See the top of `main.c`.
 

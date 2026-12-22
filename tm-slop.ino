@@ -22,8 +22,8 @@
 #endif
 
 // The engine keeps everything it allocates in one block, the zone. The largest
-// shareware level (E1M6) needs about 180 KB.
-#define ZONE_KB 200
+// shareware level (E1M6) needs about 175 KB. The panel needs 40 KB more.
+#define ZONE_KB 192
 #define ZONE_MIN_KB 100
 
 // The game runs in the Arduino loop task.
@@ -31,6 +31,8 @@ SET_LOOP_TASK_STACK_SIZE(12 * 1024);
 
 static MatrixPanel_I2S_DMA *matrix = nullptr;
 static Preferences prefs;
+static void *zone = nullptr;
+static size_t zoneSize = 0;
 
 // ---------------------------------------------------------------- serial port
 
@@ -75,9 +77,20 @@ static bool startPanel() {
                                   PIN_E,  PIN_LAT, PIN_OE, PIN_CLK};
   HUB75_I2S_CFG config(PANEL_WIDTH, PANEL_HEIGHT, PANEL_CHAIN, pins);
   config.double_buff = true; // draw off-screen, flip once per frame
+  // Every bit doubles the library's DMA lists: 12 KB with 6 bits, 24 KB with 7.
+  config.setPixelColorDepthBits(PANEL_COLOR_BITS);
+
+  // The library crashes when it runs out of memory half way, so check before.
+  const size_t dma = heap_caps_get_free_size(MALLOC_CAP_DMA);
+  logf("[boot] panel memory: %u free, largest block %u", (unsigned)dma,
+       (unsigned)heap_caps_get_largest_free_block(MALLOC_CAP_DMA));
+  if (dma < 44 * 1024) return false;
 
   matrix = new MatrixPanel_I2S_DMA(config);
-  if (!matrix->begin()) return false;
+  if (!matrix->begin()) {
+    matrix = nullptr;
+    return false;
+  }
   matrix->setBrightness8(PANEL_BRIGHTNESS);
   return true;
 }
@@ -100,10 +113,11 @@ static void showFrame(const uint8_t *rgb) {
 
 // Shows an error until the board is reset, on the panel and the serial port.
 static void halt(const char *title, const char *panelText, const char *log) {
-  static uint8_t rgb[PANEL_W * PANEL_H * 3];
-  PV_ErrorScreen(rgb, title, panelText);
+  // The game is over, so its memory is free to draw in.
+  uint8_t *rgb = (uint8_t *)zone;
+  if (rgb) PV_ErrorScreen(rgb, title, panelText);
   while (true) {
-    if (matrix) showFrame(rgb);
+    if (matrix && rgb) showFrame(rgb);
     logf("[error] %s: %s", title, log);
     delay(5000);
   }
@@ -133,9 +147,6 @@ extern "C" void I_ShowPanel(const unsigned char *rgb) {
 }
 
 // --------------------------------------------------------- memory, time, error
-
-static void *zone = nullptr;
-static size_t zoneSize = 0;
 
 // Called before anything else allocates memory: the panel buffers and the rest
 // fit into the smaller gaps, the zone needs one large block.

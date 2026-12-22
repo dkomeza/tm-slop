@@ -271,7 +271,8 @@ void I_ShowPanel(const unsigned char* rgb)
             {
                 const double l = rgb[i] * 100.0 / 255;
                 const double y = l > 8 ? pow((l + 16) / 116, 3) : l / 903.3;
-                const double q = floor(y * 255 + 0.5) / 255;
+                const int steps = 1 << PANEL_COLOR_BITS;
+                const double q = floor(y * (steps - 0.001)) / (steps - 1);
                 s[i] = 255 * pow(q, 1/2.2) + 0.5;
             }
             else

@@ -16,6 +16,9 @@ void PV_StartWipe(void);
 const unsigned char* PV_Compose(const unsigned short* fb);
 
 // For use without a running game, e.g. error screens. rgb is PANEL_W*PANEL_H*3.
+// Brightness steps of the panel per colour, in bits. The view is dithered to it.
+#define PANEL_COLOR_BITS 6
+
 void PV_ErrorScreen(unsigned char* rgb, const char* title, const char* text);
 
 #ifdef __cplusplus
