@@ -35,14 +35,14 @@ static void onFrame(void *buf, wifi_promiscuous_pkt_type_t type) {
 
 // Most networks sit on 1, 6 and 11, so those get every other visit between
 // them and the rest take turns in the remaining slots.
-static const uint8_t BUSY[] = {1, 6, 11};
-static const uint8_t OTHERS[] = {2, 7, 12, 3, 8, 13, 4, 9, 5, 10};
+static const uint8_t COMMON_CHANNELS[] = {1, 6, 11};
+static const uint8_t OTHER_CHANNELS[] = {2, 7, 12, 3, 8, 13, 4, 9, 5, 10};
 
 static uint8_t nextChannel() {
   static uint8_t step = 0, other = 0;
   uint8_t slot = step++ % 6;
-  if (slot % 2 == 0) return BUSY[slot / 2];
-  return OTHERS[other++ % sizeof(OTHERS)];
+  if (slot % 2 == 0) return COMMON_CHANNELS[slot / 2];
+  return OTHER_CHANNELS[other++ % sizeof(OTHER_CHANNELS)];
 }
 
 static bool ok(esp_err_t err, const char *what) {
