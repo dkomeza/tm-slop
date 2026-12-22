@@ -324,6 +324,8 @@ typedef struct mobj_s
     // SEE WARNING ABOVE ABOUT POINTER FIELDS!!!
 } mobj_t;
 
+typedef void (*mobjaction_t)(mobj_t*);
+
 // External declarations (fomerly in p_local.h) -- killough 5/2/98
 
 #define VIEWHEIGHT      (41*FRACUNIT)

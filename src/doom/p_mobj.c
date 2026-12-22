@@ -494,11 +494,11 @@ static think_t P_ThinkerFunctionForType(mobjtype_t type, mobj_t* mobj)
 {
     //Full thinking ability.
     if(type < MT_MISC0)
-        return P_MobjThinker;
+        return THINK(P_MobjThinker);
 
     //Just state cycles.
     if(mobj->tics != -1)
-        return P_MobjBrainlessThinker;
+        return THINK(P_MobjBrainlessThinker);
 
     //No thinking at all.
     return NULL;

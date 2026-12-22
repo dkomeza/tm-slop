@@ -475,7 +475,7 @@ void A_KeenDie(mobj_t* mo)
   // scan the remaining thinkers to see if all Keens are dead
 
   for (th = thinkercap.next ; th != &thinkercap ; th=th->next)
-    if (th->function == P_MobjThinker)
+    if (th->function == THINK(P_MobjThinker))
       {
         mobj_t *mo2 = (mobj_t *) th;
         if (mo2 != mo && mo2->type == mo->type && mo2->health > 0)
@@ -1538,7 +1538,7 @@ void A_BossDeath(mobj_t *mo)
     // scan the remaining thinkers to see
     // if all bosses are dead
     for (th = thinkercap.next ; th != &thinkercap ; th=th->next)
-        if (th->function == P_MobjThinker)
+        if (th->function == THINK(P_MobjThinker))
         {
             mobj_t *mo2 = (mobj_t *) th;
             if (mo2 != mo && mo2->type == mo->type && mo2->health > 0)
@@ -1643,7 +1643,7 @@ void P_SpawnBrainTargets(void)  // killough 3/26/98: renamed old function
   for (thinker = thinkercap.next ;
        thinker != &thinkercap ;
        thinker = thinker->next)
-    if (thinker->function == P_MobjThinker)
+    if (thinker->function == THINK(P_MobjThinker))
       {
         mobj_t *m = (mobj_t *) thinker;
 

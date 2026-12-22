@@ -45,6 +45,7 @@
 #include "doomtype.h"
 #include "lprintf.h"
 #include "i_main.h"
+#include "i_system_e32.h"
 
 /* cphipps - enlarged message buffer and made non-static
  * We still have to be careful here, this function can be called after exit
@@ -62,7 +63,7 @@ int lprintf(OutputLevels pri, const char *s, ...)
 	
 	va_end(v);
 
-    printf("%s\n", msg);
+    I_Print(msg);
 
     return 0;
 }

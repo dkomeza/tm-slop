@@ -164,6 +164,20 @@ static void P_LoadNodes (int lump)
 }
 
 
+static boolean P_SpawnsAtSkill(const mapthing_t* mt)
+{
+    if (mt->type == 1)
+        return true;
+    if (mt->type <= 4 || mt->type == 11 || (mt->options & MTF_NOTSINGLE))
+        return false;       // other players' starts, multiplayer things
+
+    if (_g->gameskill <= sk_easy)
+        return (mt->options & MTF_EASY) != 0;
+    if (_g->gameskill >= sk_hard)
+        return (mt->options & MTF_HARD) != 0;
+    return (mt->options & MTF_NORMAL) != 0;
+}
+
 /*
  * P_LoadThings
  *
@@ -180,10 +194,17 @@ static void P_LoadThings (int lump)
     if ((!data) || (!numthings))
         I_Error("P_LoadThings: no things in level");
 
-    _g->thingPool = Z_Calloc(numthings, sizeof(mobj_t), PU_LEVEL, NULL);
-    _g->thingPoolSize = numthings;
+    // Only the things that exist at this skill level need memory (150 bytes each)
+    int poolsize = 0;
 
-    for(int i = 0; i < numthings; i++)
+    for (i=0; i<numthings; i++)
+        if (P_SpawnsAtSkill(&data[i]) && P_IsDoomnumAllowed(data[i].type))
+            poolsize++;
+
+    _g->thingPool = Z_Calloc(poolsize, sizeof(mobj_t), PU_LEVEL, NULL);
+    _g->thingPoolSize = poolsize;
+
+    for(int i = 0; i < poolsize; i++)
     {
         _g->thingPool[i].type = MT_NOTHING;
     }

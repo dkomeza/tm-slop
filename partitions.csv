@@ -1,0 +1,7 @@
+# One large app partition, because the game data is compiled into the sketch.
+# Fits modules with 4 MB of flash and larger. Used by the Arduino IDE when
+# Tools > Partition Scheme is set to "Custom".
+# Name,   Type, SubType,  Offset,   Size
+nvs,      data, nvs,      0x9000,   0x5000
+factory,  app,  factory,  0x10000,  0x3E0000
+coredump, data, coredump, 0x3F0000, 0x10000

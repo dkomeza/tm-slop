@@ -45,7 +45,9 @@
 #ifdef __cplusplus
 typedef bool boolean;
 #else
-typedef enum {false, true} boolean;
+// An int, not bool: C23 has true and false as keywords, older C does not
+#include <stdbool.h>
+typedef int boolean;
 #endif
 typedef unsigned char byte;
 #endif

@@ -2453,7 +2453,7 @@ void T_Scroll(scroll_t *s)
 static void Add_Scroller(int affectee)
 {
   scroll_t *s = Z_Malloc(sizeof *s, PU_LEVSPEC, 0);
-  s->thinker.function = T_Scroll;
+  s->thinker.function = THINK(T_Scroll);
   s->affectee = affectee;
   P_AddThinker(&s->thinker);
 }

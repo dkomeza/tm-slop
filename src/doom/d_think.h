@@ -47,7 +47,11 @@
  *  action functions cleanly.
  */
 // killough 11/98: convert back to C instead of C++
-typedef  void (*actionf_t)();
+/* tm-slop: the original declared these with empty parentheses, which C23
+ * (the default of newer ESP32 compilers) reads as "no arguments". A state
+ * action is stored untyped and is cast back to its real type at the call. */
+typedef  void (*actionf_t)(void);
+#define ACTION(f) ((actionf_t)(f))
 //typedef  void (*actionf_v)();
 //typedef  void (*actionf_p1)( void* );
 //typedef  void (*actionf_p2)( void*, void* );
@@ -69,7 +73,9 @@ typedef union
  *  function pointer to a routine to handle
  *  an actor.
  */
-typedef actionf_t  think_t;
+struct thinker_s;
+typedef void (*think_t)(struct thinker_s*);
+#define THINK(f) ((think_t)(f))
 
 
 /* Doubly linked list of actors. */

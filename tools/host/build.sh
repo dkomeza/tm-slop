@@ -9,7 +9,7 @@ here=$(cd "$(dirname "$0")" && pwd)
 out=${1:-/tmp/doom-host}
 [ $# -gt 0 ] && shift
 cc=${CC:-gcc -m32}
-flags="-std=gnu17 -O2 -g -Wall -Wno-misleading-indentation -I$here/../../src/doom $*"
+flags="-std=gnu17 -O2 -g -fwrapv -Wall -Wno-misleading-indentation -I$here/../../src/doom $*"
 mkdir -p "$out.o"
 ls "$here/main.c" "$here"/../../src/doom/*.c |
     xargs -P 6 -I{} sh -c "$cc $flags -c {} -o $out.o/\$(basename {}).o"

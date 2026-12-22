@@ -31,6 +31,9 @@ void I_ShowPanel(const unsigned char* rgb);
 
 void I_Error(const char *error, ...) __attribute__((noreturn, format(printf, 1, 2)));
 
+// One line of log output, without the newline.
+void I_Print(const char* line);
+
 // Save games and settings, about 1 KB.
 void SramRead(unsigned char* dst, unsigned int size, unsigned int offset);
 void SramWrite(const unsigned char* src, unsigned int size, unsigned int offset);

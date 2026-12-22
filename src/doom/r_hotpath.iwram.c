@@ -3131,14 +3131,14 @@ boolean P_SetMobjState(mobj_t* mobj, statenum_t state)
         {
             if(!(_g->player.cheats & CF_ENEMY_ROCKETS))
             {
-                st->action(mobj);
+                ((mobjaction_t)st->action)(mobj);
             }
             else
             {
                 if(mobjinfo[mobj->type].missilestate && (state >= mobjinfo[mobj->type].missilestate) && (state < mobjinfo[mobj->type].painstate))
                     A_CyberAttack(mobj);
                 else
-                    st->action(mobj);
+                    ((mobjaction_t)st->action)(mobj);
             }
         }
 
@@ -3227,7 +3227,7 @@ void P_RunThinkers (void)
 
     while (th != &thinkercap)
     {
-        if (th->function == P_RemoveThinkerDelayed || th->function == P_RemoveThingDelayed)
+        if (th->function == THINK(P_RemoveThinkerDelayed) || th->function == THINK(P_RemoveThingDelayed))
         {
             thinker_t* removed = th;
             th = th->next;

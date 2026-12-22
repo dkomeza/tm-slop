@@ -35,3 +35,8 @@
 #define PIN_SW1 5       // active low, 47k pull-up on the board
 #define PIN_ENC_PUSH 21 // active low, 47k pull-up on the board (JP6 9-10)
 #define PIN_POT 4       // VR1 on AIN, needs JP2 fitted
+
+// Game controls. Set USE_KNOB to 0 if JP2 is not fitted or the view turns by
+// itself, and flip KNOB_REVERSED if turning the knob right looks left.
+#define USE_KNOB 1
+#define KNOB_REVERSED 0

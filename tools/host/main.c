@@ -36,14 +36,12 @@
 #include "z_zone.h"
 #include "i_system_e32.h"
 #include "panel_view.h"
-#include "doom_iwad.h"
+#include "engine_api.h"
 #include "global_data.h"
 
 #ifndef DOOM_ZONE_KB
 #define DOOM_ZONE_KB 160
 #endif
-
-void InitGlobals(void);
 
 static int opt_frames = 2000, opt_tics = 1, opt_zone = DOOM_ZONE_KB, opt_every = 50, opt_from;
 static int opt_trace, opt_map, opt_bot, opt_give, opt_exit, opt_panel;
@@ -150,6 +148,8 @@ static void finish(int code)
 
 // ---- Platform interface
 
+void I_Print(const char* line) { puts(line); }
+
 void* I_ZoneBase(unsigned int* size)
 {
     *size = opt_zone * 1024;
@@ -210,14 +210,12 @@ void I_ProcessKeyEvents(void)
         }
         if (held)
         {
-            event_t ev = {ev_keydown, held};
-            D_PostEvent(&ev);
+            D_PostKey(held, 1);
         }
     }
     else if (frame % 20 == 15 && held)
     {
-        event_t ev = {ev_keyup, held};
-        D_PostEvent(&ev);
+        D_PostKey(held, 0);
         held = 0;
     }
 }
@@ -313,7 +311,7 @@ int main(int argc, char** argv)
         else if (!strcmp(a, "--panel")) opt_panel = 1;
         else if (!strcmp(a, "--error"))
         {
-            PV_ErrorScreen(shots[numshots++], "NO GAME DATA", "RUN\nTOOLS/MAKE_WAD\n.PY THEN UPLOAD");
+            PV_ErrorScreen(shots[numshots++], "NO GAME DATA", "RUN MAKE_WAD.PY\nON THE COMPUTER,\nTHEN UPLOAD\nAGAIN");
             opt_out = "error.png";
             finish(0);
         }
@@ -329,11 +327,9 @@ int main(int argc, char** argv)
         else return printf("unknown option %s\n", a), 2;
     }
 
-    if (!doom_iwad_len)
+    if (!D_HaveGameData())
         return printf("no game data, run tools/make_wad.py first\n"), 2;
 
-    Z_Init();
-    InitGlobals();
-    D_DoomMain();
+    D_RunGame();
     return 0;
 }
