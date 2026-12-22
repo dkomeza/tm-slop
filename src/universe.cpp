@@ -539,8 +539,10 @@ void Universe::moveMeteor() {
   for (int i = 0; i < count; i++) {
     Cell &c = cells[i];
     float dx = c.x - mx, dy = c.y - my;
-    if (dx > 32) dx -= 64; if (dx < -32) dx += 64;
-    if (dy > 16) dy -= 32; if (dy < -16) dy += 32;
+    if (dx > 32) dx -= 64;
+    if (dx < -32) dx += 64;
+    if (dy > 16) dy -= 32;
+    if (dy < -16) dy += 32;
     float d = sqrtf(dx * dx + dy * dy) + 0.01f;
     if (d < killR) c.energy = -0.001f;
     else if (d < pushR) {

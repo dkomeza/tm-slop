@@ -2,6 +2,7 @@
 // signs and dump rendered frames.
 //   sim <seed> <days> [log_minutes] [frame_dir frame_minutes] [clip_start_min clip_frames clip_step]
 #include <chrono>
+#include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string>
@@ -10,6 +11,34 @@
 
 static Universe u;
 static Renderer r;
+
+// Mean behavioural genome of everything alive.
+struct Mean { float t[KINDS * TRAITS * 2 + DIETS]; };
+static Mean meanGenome() {
+  Mean m = {};
+  for (int i = 0; i < u.count; i++) {
+    const Genome &g = u.species[u.cells[i].sp].g;
+    int n = 0;
+    for (int k = 0; k < KINDS; k++) for (int t = 0; t < TRAITS; t++) { m.t[n++] += g.emit[k][t]; m.t[n++] += g.want[k][t]; }
+    for (int d = 0; d < DIETS; d++) m.t[n++] += g.diet[d];
+  }
+  for (float &x : m.t) x /= u.count + 1e-6f;
+  return m;
+}
+// Distance to the most similar world seen at least three hours earlier. If the
+// universe only ever revisited old states this would fall to zero.
+static float novelty(std::vector<Mean> &past, int lag) {
+  Mean m = meanGenome();
+  float best = -1;
+  for (int i = 0; i + lag < (int)past.size(); i++) {
+    float d = 0;
+    for (size_t k = 0; k < sizeof m.t / sizeof m.t[0]; k++) d += fabsf(m.t[k] - past[i].t[k]);
+    d /= sizeof m.t / sizeof m.t[0];
+    if (best < 0 || d < best) best = d;
+  }
+  past.push_back(m);
+  return best;
+}
 
 static void ppm(const std::string &path) {
   FILE *f = fopen(path.c_str(), "wb");
@@ -40,6 +69,7 @@ int main(int c, char **v) {
   auto t0 = std::chrono::steady_clock::now();
   BangPrompt none = {0, false, 0};
   char name[256];
+  std::vector<Mean> past;
   for (uint64_t i = 0; i < total; i++) {
     u.step();
     if (u.count < minPop) minPop = u.count;
@@ -65,9 +95,9 @@ int main(int c, char **v) {
       int a = u.topSpecies(0);
       float eat[4] = {0, 0, 0, 0}, arm = 0;
       for (int k = 0; k < u.count; k++) { const Genome &g = u.species[u.cells[k].sp].g; float s = g.diet[0] + g.diet[1] + g.diet[2] + g.diet[3] + 1.f; for (int d = 0; d < 4; d++) eat[d] += g.diet[d] / s; arm += g.armor; }
-      printf("%7.2fh pop=%3d (min %3d avg %3.0f) sp=%2d top=%.2f %s v=%.3f stag=%4.0f L=%.2f D=%.2f diet=%.2f/%.2f/%.2f/%.2f arm=%.0f births=%u kills=%u ever=%u\n",
+      printf("%7.2fh pop=%3d (min %3d avg %3.0f) sp=%2d top=%.2f %s v=%.3f stag=%4.0f L=%.2f D=%.2f diet=%.2f/%.2f/%.2f/%.2f arm=%.0f nov=%.1f births=%u kills=%u ever=%u\n",
              u.tick / 216000.0, u.count, minPop, popSum / popN, u.livingSpecies, u.topShare, a >= 0 ? u.species[a].g.name : "-", u.speedAvg, u.stagnation,
-             L / WORLD_AREA, D / WORLD_AREA, eat[0] / (u.count + .01f), eat[1] / (u.count + .01f), eat[2] / (u.count + .01f), eat[3] / (u.count + .01f), arm / (u.count + .01f), u.births, u.kills, u.speciesEver);
+             L / WORLD_AREA, D / WORLD_AREA, eat[0] / (u.count + .01f), eat[1] / (u.count + .01f), eat[2] / (u.count + .01f), eat[3] / (u.count + .01f), arm / (u.count + .01f), novelty(past, (int)(180 / logMin)), u.births, u.kills, u.speciesEver);
       minPop = 9999; popSum = popN = 0;
     }
   }
