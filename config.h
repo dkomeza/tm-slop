@@ -8,8 +8,28 @@
 #define PANEL_CHAIN 1
 
 // 0-255. A fully white 64x32 panel can pull ~4 A at 5 V, so start low
-// and only raise this when the panel has its own 5 V supply.
+// and only raise these when the panel has its own 5 V supply.
+// The potentiometer sweeps from MIN to MAX. Set USE_POT to 0 if JP2 is not
+// fitted (the pin then floats and the brightness wanders) to get a fixed
+// PANEL_BRIGHTNESS instead.
+#define USE_POT 1
 #define PANEL_BRIGHTNESS 64
+#define PANEL_BRIGHTNESS_MIN 14
+#define PANEL_BRIGHTNESS_MAX 140
+
+// Bits per colour. 10 keeps the dark blues of the water smooth; go back to 8
+// (the library default) if the panel flickers.
+#define PANEL_COLOR_DEPTH 10
+
+// Time spent listening on each Wi-Fi channel. Networks announce themselves
+// every ~102 ms, so stay above that.
+#define CHANNEL_DWELL_MS 200
+
+// 1 = invented devices instead of the radio, to judge the visuals alone.
+#define AQUARIUM_DEMO 0
+
+// 1 = a line of frame timing and head counts on serial every 10 seconds.
+#define SERIAL_STATS 1
 
 // HUB75 pins. The panel is driven through the two 74AHC245 buffers, which
 // reuse the LCD, switch and encoder nets, so each pin is listed with the
